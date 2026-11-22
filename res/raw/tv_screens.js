@@ -143,7 +143,10 @@
 
   S.home = function (s) {
     load(s, async () => {
-      const recs = (await T.api('/v1/me/recommendations', { limit: 20, 'include[personal-recommendation]': 'contents' }, 0, true)).data || [];
+      // Straight to Apple (T.send), not through MusicKit's api.music(): if Apple refuses this one
+      // optional call (403), MusicKit would sign the whole session out. Refused = no personal rows.
+      const recs = ((await T.send('GET', '/v1/me/recommendations', { limit: 20, 'include[personal-recommendation]': 'contents' })
+        .catch(() => null)) || {}).data || [];
       const rows = recs.map((r) => ({ title: T.title(r), kind: attrs(r).kind, items: rel(r, 'contents').filter(notVideo) }))
         .filter((r) => r.items.length);
       // "Top picks": the lead item of each recommendation row, captioned with that row's title.
@@ -175,7 +178,8 @@
 
   S.radio = function (s) {
     load(s, async () => {
-      const g = (await T.api('/v1/editorial/{sf}/groupings/168577', { platform: 'web', include: 'tabs',
+      // By name, like Browse: the id differs per storefront (168577 is the US one; 404 in Canada).
+      const g = (await T.api('/v1/editorial/{sf}/groupings', { name: 'radio', platform: 'web', include: 'tabs',
         extend: 'editorialArtwork', 'limit[contents]': 12 }, 0, true)).data[0];
       const kids = rel(rel(g, 'tabs')[0], 'children').filter((k) => !/watch interviews/i.test(attrs(k).name || ''));
       return editorial(kids);
